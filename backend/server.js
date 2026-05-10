@@ -1,0 +1,48 @@
+const express = require('express');
+const dotenv = require('dotenv');
+const cors = require('cors');
+const connectDB = require('./config/db');
+const path = require('path');
+
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+
+const app = express();
+
+// Set CORS for frontend URL / allow single-node deploy
+app.use(cors({
+  origin: ['http://localhost:3000', 'http://127.0.0.1:3000', process.env.FRONTEND_URL],
+  credentials: true
+}));
+
+app.use(express.json());
+
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/products', require('./routes/productRoutes'));
+app.use('/api/orders', require('./routes/orderRoutes'));
+app.use('/api/payment', require('./routes/paymentRoutes'));
+app.use('/api/analytics', require('./routes/analyticsRoutes'));
+
+const frontendBuildPath = path.join(__dirname, '../frontend/build');
+const shouldServeFrontend = process.env.NODE_ENV === 'production' || process.env.SERVE_FRONTEND === 'true';
+
+// Serve frontend from the same backend URL when a build is available.
+if (shouldServeFrontend) {
+  app.use(express.static(frontendBuildPath));
+  
+  app.use((req, res) => {
+    res.sendFile(path.resolve(frontendBuildPath, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.send('ShopNest API is running in Development mode...');
+  });
+}
+
+const PORT = process.env.PORT || 5000;
+
+const startServer = async () => {
+  await connectDB();
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+};
+
+startServer();
